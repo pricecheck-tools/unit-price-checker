@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Unit Price Checker</title>
+<style>
+/* layout: two products side by side, verdict below */
+:root{--bg:#f6f4fb;--card:#fff;--fg:#231a38;--mute:#645a7a;--line:#d3cce4;--accent:#6d28d9}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#15111f;--card:#201a30;--fg:#eee9f9;--mute:#aaa0c2;--line:#41375a;--accent:#c4a5ff;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#15111f;--card:#201a30;--fg:#eee9f9;--mute:#aaa0c2;--line:#41375a;--accent:#c4a5ff;color-scheme:dark}
+body{background:var(--bg);color:var(--fg);font:16px/1.5 system-ui,sans-serif}
+main{max-width:460px;margin:auto;display:grid;gap:14px;padding-block:24px;padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+h1,p{margin:0}p{color:var(--mute)}
+form{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+fieldset{margin:0;min-width:0;display:grid;gap:8px;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:10px}
+fieldset.win{border-color:var(--accent)}legend{font-weight:700}
+label{display:grid;gap:3px;font-size:13px}
+.top{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+input,select,button{font:inherit;min-width:0;width:100%;box-sizing:border-box;padding:10px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--fg)}
+button{grid-column:1/-1;cursor:pointer}
+#out{font-size:20px;font-weight:700;color:var(--accent);text-align:center;font-variant-numeric:tabular-nums}
+*{box-sizing:border-box}body{margin:0}
+</style>
+</head>
+<body>
+<main>
+<h1>Unit Price Checker</h1>
+<div class="top"><label>🌐<select id="lang" aria-label="Language"><option value="en">English</option><option value="ja">日本語</option><option value="es">Español</option><option value="fr">Français</option><option value="zh">简体中文</option><option value="ko">한국어</option></select></label>
+<label>💱<select id="cur" aria-label="Currency"></select></label></div>
+<p data-t="intro"></p>
+<form id="f">
+<fieldset id="A"><legend><span data-t="item"></span> A</legend><label><span data-t="price"></span><input id="pa" type="number" inputmode="decimal" min="0" step="any"></label><label><span data-t="amount"></span><input id="qa" type="number" inputmode="decimal" min="0" step="any"></label></fieldset>
+<fieldset id="B"><legend><span data-t="item"></span> B</legend><label><span data-t="price"></span><input id="pb" type="number" inputmode="decimal" min="0" step="any"></label><label><span data-t="amount"></span><input id="qb" type="number" inputmode="decimal" min="0" step="any"></label></fieldset>
+<button type="reset" data-t="clear"></button>
+</form>
+<div id="out" role="status"></div>
+<p id="unit"></p>
+</main>
+<script>
+const $=i=>document.getElementById(i);
+// intro, item, price, amount, clear, need, same, win, per unit
+const L={
+en:["Which is the better deal? Use the same unit (g, ml, pieces) for both. Currency is not converted.","Item","Price","Amount","Clear","Enter all four numbers above zero.","Same unit price.","Item {w} is the better deal: {p}% cheaper per unit.","Price per unit"],
+ja:["どちらがお得？2つは同じ単位（g、ml、個）で入力してください。通貨の換算はしません。","商品","値段","量","消去","4つすべてに0より大きい数を入力してください。","単価は同じです。","商品{w}の方がお得：単価が{p}%安いです。","1単位あたりの値段"],
+es:["¿Cuál sale más a cuenta? Usa la misma unidad (g, ml, piezas) en ambos. No se convierten monedas.","Producto","Precio","Cantidad","Borrar","Introduce los cuatro números, mayores que cero.","Mismo precio por unidad.","El producto {w} sale mejor: {p}% más barato por unidad.","Precio por unidad"],
+fr:["Lequel est le plus avantageux ? Utilisez la même unité (g, ml, pièces). Les devises ne sont pas converties.","Article","Prix","Quantité","Effacer","Saisissez les quatre nombres, supérieurs à zéro.","Même prix unitaire.","L’article {w} est plus avantageux : {p} % moins cher à l’unité.","Prix à l’unité"],
+zh:["哪个更划算？两件商品请使用相同单位（克、毫升、个）。不进行货币换算。","商品","价格","数量","清除","请输入四个大于零的数字。","单价相同。","商品{w}更划算：单价便宜{p}%。","每单位价格"],
+ko:["어느 쪽이 더 이득일까요? 두 상품은 같은 단위(g, ml, 개)로 입력하세요. 환율 변환은 하지 않습니다.","상품","가격","수량","지우기","네 칸 모두 0보다 큰 숫자를 입력하세요.","단가가 같습니다.","상품 {w}이(가) 더 이득입니다: 단가가 {p}% 저렴합니다.","단위당 가격"]};
+const K=["intro","item","price","amount","clear","need","same","win","unit"],t=k=>L[$("lang").value][K.indexOf(k)];
+for(const c of ["USD","EUR","GBP","JPY","CNY","KRW","INR","AUD","CAD","CHF","MXN","BRL"])$("cur").add(new Option(c,c));
+const nav=(navigator.language||"en").slice(0,2);
+$("lang").value=L[nav]?nav:"en";$("cur").value={ja:"JPY",es:"EUR",fr:"EUR",zh:"CNY",ko:"KRW"}[$("lang").value]||"USD";
+try{for(const i of ["lang","cur"]){const v=localStorage.getItem("up"+i);if([...$(i).options].some(o=>o.value===v))$(i).value=v}}catch{}
+function render(){
+document.documentElement.lang=$("lang").value;
+document.querySelectorAll("[data-t]").forEach(e=>e.textContent=t(e.dataset.t));
+$("unit").textContent="";
+const [pa,qa,pb,qb]=["pa","qa","pb","qb"].map(i=>$(i).value===""?NaN:+$(i).value);
+$("A").classList.remove("win");$("B").classList.remove("win");
+if(!(pa>0&&qa>0&&pb>0&&qb>0)){$("out").textContent=t("need");return}
+const a=pa/qa,b=pb/qb,diff=Math.abs(a-b)/Math.max(a,b);
+const money=new Intl.NumberFormat($("lang").value,{style:"currency",currency:$("cur").value,minimumFractionDigits:0,maximumFractionDigits:4});
+$("unit").textContent=`${t("unit")}  A: ${money.format(a)} / B: ${money.format(b)}`;
+if(diff<1e-9){$("out").textContent=t("same");return}
+const w=a<b?"A":"B";$(w).classList.add("win");
+const pct=diff*100;
+$("out").textContent=t("win").replace("{w}",w).replace("{p}",pct<0.1?"<0.1":new Intl.NumberFormat($("lang").value,{maximumFractionDigits:1}).format(pct))}
+$("f").oninput=render;
+for(const i of ["lang","cur"])$(i).onchange=()=>{try{localStorage.setItem("up"+i,$(i).value)}catch{}render()};$("f").onsubmit=e=>e.preventDefault();$("f").onreset=()=>setTimeout(render);render();
+</script>
+</body>
+</html>
